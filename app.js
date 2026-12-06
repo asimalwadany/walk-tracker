@@ -4,6 +4,7 @@ console.log("Walk Tracker is running!");
 const startButton = document.querySelector(".start-btn");
 const stopButton = document.querySelector(".stop-btn");
 const stepsElement = document.querySelector(".steps-count");
+const motionElement = document.querySelector(".motion-data");
 
 let isWalking = false;
 let steps = 0;
@@ -68,7 +69,7 @@ stopButton.addEventListener("click", function () {
 
 window.addEventListener("devicemotion", function (event) {
     if (event.acceleration != null && isWalking === true) {
-        console.log(event.acceleration)
+        motionElement.textContent = event.acceleration.y;
 
     }
 
