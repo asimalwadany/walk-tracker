@@ -9,6 +9,8 @@ const motionElement = document.querySelector(".motion-data");
 let isWalking = false;
 let steps = 0;
 
+const readings = [];
+
 
 // هنا نخلي العداد يبدأ من صفر عند تحميل الصفحة
 stepsElement.textContent = steps;
@@ -74,10 +76,21 @@ window.addEventListener("devicemotion", function (event) {
         const z = event.acceleration.z;
 
         const magnitude = Math.sqrt(
-            x**2 + y**2 + z**2
+            x ** 2 + y ** 2 + z ** 2
         );
-        motionElement.textContent = magnitude.toFixed(2);
+
+        readings.push(magnitude);
+
+        if (readings.length > 5) {
+            readings.shift();
+        }
+
+        const sum = readings.reduce((acc, curr) => acc + curr, 0);
+
+        const average = sum / readings.length;
+
+        motionElement.textContent = average.toFixed(2);
 
     }
 
-})
+});
