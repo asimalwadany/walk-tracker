@@ -69,7 +69,14 @@ stopButton.addEventListener("click", function () {
 
 window.addEventListener("devicemotion", function (event) {
     if (event.acceleration != null && isWalking === true) {
-        motionElement.textContent = event.acceleration.y;
+        const x = event.acceleration.x;
+        const y = event.acceleration.y;
+        const z = event.acceleration.z;
+
+        const magnitude = Math.sqrt(
+            x**2 + y**2 + z**2
+        );
+        motionElement.textContent = magnitude.toFixed(2);
 
     }
 
