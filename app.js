@@ -5,6 +5,7 @@ const startButton = document.querySelector(".start-btn");
 const stopButton = document.querySelector(".stop-btn");
 const stepsElement = document.querySelector(".steps-count");
 const motionElement = document.querySelector(".motion-data");
+const samplingElement = document.querySelector(".sampling-rate");
 
 let isWalking = false;
 let steps = 0;
@@ -14,6 +15,8 @@ const filterReadings = [];
 const threshold = 1.5;
 const stepDelay = 300
 let lastStepTime = null;
+let readingCount = 0;
+let samplingStartTime = null;
 
 
 // هنا نخلي العداد يبدأ من صفر عند تحميل الصفحة
@@ -69,6 +72,10 @@ stopButton.addEventListener("click", function () {
     if (isWalking === true) {
         stepsElement.textContent = steps;
         isWalking = false;
+
+        readingCount = 0;
+        samplingStartTime = null;
+
     } else {
         console.log("You are not walking!");
     }
@@ -76,6 +83,25 @@ stopButton.addEventListener("click", function () {
 
 window.addEventListener("devicemotion", function (event) {
     if (event.acceleration != null && isWalking === true) {
+
+        if (samplingStartTime === null) {
+            samplingStartTime = performance.now();
+        }
+
+        readingCount++;
+
+        const elapsedTime = performance.now() - samplingStartTime;
+
+        // Measure the sampling rate over at least one second.
+        if (elapsedTime >= 1000) {
+            const samplingRate = readingCount / (elapsedTime / 1000);
+            samplingElement.textContent = `${samplingRate.toFixed(1)} Hz`;
+            console.log("Sampling Rate:", samplingRate.toFixed(1), "Hz");
+
+            readingCount = 0;
+            samplingStartTime = performance.now();
+        }
+
         const x = event.acceleration.x;
         const y = event.acceleration.y;
         const z = event.acceleration.z;
@@ -107,10 +133,10 @@ window.addEventListener("devicemotion", function (event) {
             const current = filterReadings[1];
             const next = filterReadings[2];
 
-             // Detect peaks to avoid counting the same step multiple times.
+            // Detect peaks to avoid counting the same step multiple times.
             if (current > previous && current > next && current > threshold) {
                 const currentTime = performance.now()
-                
+
                 // Ignore peaks that occur too soon after the last counted step.
                 if (lastStepTime === null || currentTime - lastStepTime >= stepDelay) {
 
