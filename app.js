@@ -12,6 +12,8 @@ let steps = 0;
 const readings = [];
 const filterReadings = [];
 const threshold = 1.5;
+const stepDelay = 300
+let lastStepTime = null;
 
 
 // هنا نخلي العداد يبدأ من صفر عند تحميل الصفحة
@@ -100,19 +102,24 @@ window.addEventListener("devicemotion", function (event) {
             filterReadings.shift();
         }
 
-        if (filterReadings.length===3) {
+        if (filterReadings.length === 3) {
             const previous = filterReadings[0];
             const current = filterReadings[1];
             const next = filterReadings[2];
 
-            // // Detect peaks to avoid counting the same step multiple times.
-            if (current> previous && current> next && current> threshold ) {
-
-                steps++;
-                stepsElement.textContent= steps;
+             // Detect peaks to avoid counting the same step multiple times.
+            if (current > previous && current > next && current > threshold) {
+                const currentTime = performance.now()
                 
+                // Ignore peaks that occur too soon after the last counted step.
+                if (lastStepTime === null || currentTime - lastStepTime >= stepDelay) {
+
+                    steps++;
+                    lastStepTime = currentTime
+                    stepsElement.textContent = steps;
+                }
             }
-            
+
         }
 
         motionElement.textContent = average.toFixed(2);
