@@ -10,6 +10,8 @@ let isWalking = false;
 let steps = 0;
 
 const readings = [];
+const filterReadings = [];
+const threshold = 1.5;
 
 
 // هنا نخلي العداد يبدأ من صفر عند تحميل الصفحة
@@ -21,6 +23,7 @@ startButton.addEventListener("click", async function () {
 
         stepsElement.textContent = steps;
 
+        // Some devices require permission to access motion sensors.
         if (typeof DeviceMotionEvent !== "undefined") {
             console.log("Motion API available!");
 
@@ -79,6 +82,7 @@ window.addEventListener("devicemotion", function (event) {
             x ** 2 + y ** 2 + z ** 2
         );
 
+        // Keep the last 5 readings to reduce noise.
         readings.push(magnitude);
 
         if (readings.length > 5) {
@@ -89,8 +93,29 @@ window.addEventListener("devicemotion", function (event) {
 
         const average = sum / readings.length;
 
-        motionElement.textContent = average.toFixed(2);
+        // Keep 3 smoothed readings to detect peaks.
+        filterReadings.push(average);
 
+        if (filterReadings.length > 3) {
+            filterReadings.shift();
+        }
+
+        if (filterReadings.length===3) {
+            const previous = filterReadings[0];
+            const current = filterReadings[1];
+            const next = filterReadings[2];
+
+            // // Detect peaks to avoid counting the same step multiple times.
+            if (current> previous && current> next && current> threshold ) {
+
+                steps++;
+                stepsElement.textContent= steps;
+                
+            }
+            
+        }
+
+        motionElement.textContent = average.toFixed(2);
     }
 
 });
