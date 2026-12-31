@@ -1,6 +1,5 @@
 console.log("Walk Tracker is running!");
 
-// نجيب زر Start Walking عن طريق الـ Class
 const startButton = document.querySelector(".start-btn");
 const stopButton = document.querySelector(".stop-btn");
 const stepsElement = document.querySelector(".steps-count");
@@ -12,143 +11,198 @@ let steps = 0;
 
 const readings = [];
 const filterReadings = [];
+
+// Keep both filters available for a controlled comparison.
+const filterMode = "fixed";
+const windowSize = 5;
+const windowDuration = 100;
 const threshold = 1.5;
-const stepDelay = 300
+const stepDelay = 300;
+
 let lastStepTime = null;
 let readingCount = 0;
 let samplingStartTime = null;
 
-
-// هنا نخلي العداد يبدأ من صفر عند تحميل الصفحة
 stepsElement.textContent = steps;
 
-startButton.addEventListener("click", async function () {
+function resetSensorState() {
+    // Clear old sensor data without losing the current session's steps.
+    readings.length = 0;
+    filterReadings.length = 0;
 
-    if (isWalking === false) {
+    lastStepTime = null;
+    readingCount = 0;
+    samplingStartTime = null;
 
-        stepsElement.textContent = steps;
+    motionElement.textContent = "Waiting for motion data...";
+    samplingElement.textContent = "0 Hz";
+}
 
-        // Some devices require permission to access motion sensors.
-        if (typeof DeviceMotionEvent !== "undefined") {
-            console.log("Motion API available!");
+function startTracking() {
+    resetSensorState();
+    isWalking = true;
+}
 
-            if (typeof DeviceMotionEvent.requestPermission === "function") {
+function hasValidAxes(x, y, z) {
+    return Number.isFinite(x) &&
+        Number.isFinite(y) &&
+        Number.isFinite(z);
+}
 
-                try {
-                    const permission = await DeviceMotionEvent.requestPermission();
-                    if (permission === "granted") {
-                        console.log("Permission granted!");
-                        isWalking = true;
+function updateSamplingRate(now) {
+    if (samplingStartTime === null) {
+        samplingStartTime = now;
+        return;
+    }
 
-                    } else {
-                        console.log("Permission denied!");
-                    }
+    readingCount++;
 
-                } catch (error) {
-                    console.log(error.message);
-                }
+    const elapsedTime = now - samplingStartTime;
 
+    if (elapsedTime >= 1000) {
+        const samplingRate = readingCount / (elapsedTime / 1000);
 
+        samplingElement.textContent = `${samplingRate.toFixed(1)} Hz`;
 
-            } else {
-                console.log("Permission request function not available!");
-                isWalking = true;
-            }
+        console.log("Sampling Rate:", samplingRate.toFixed(1), "Hz");
 
-        } else {
-            console.log("Motion API not supported!");
+        readingCount = 0;
+        samplingStartTime = now;
+    }
+}
 
+function getMovingAverage(magnitude, now) {
 
+    readings.push({ value: magnitude, time: now });
+
+    if (filterMode === "fixed") {
+
+        if (readings.length > windowSize) {
+            readings.shift();
         }
 
     } else {
-        console.log("Already walking!");
+
+        // Remove samples outside the time window.
+        while (now - readings[0].time > windowDuration) {
+            readings.shift();
+        }
     }
 
+    const sum = readings.reduce((acc, curr) => acc + curr.value, 0);
+
+    return sum / readings.length;
+}
+
+function isPeak(previous, current, next) {
+    return current > previous &&
+        current > next &&
+        current > threshold;
+}
+
+function canCountStep(now) {
+    return lastStepTime === null ||
+        now - lastStepTime >= stepDelay;
+}
+
+function detectStep(average, now) {
+
+    filterReadings.push(average);
+
+    if (filterReadings.length > 3) {
+        filterReadings.shift();
+    }
+
+    if (filterReadings.length !== 3) {
+        return;
+    }
+
+    const previous = filterReadings[0];
+    const current = filterReadings[1];
+    const next = filterReadings[2];
+
+    if (isPeak(previous, current, next) && canCountStep(now)) {
+
+        steps++;
+        lastStepTime = now;
+
+        stepsElement.textContent = steps;
+    }
+}
+
+startButton.addEventListener("click", async function () {
+
+    if (isWalking) {
+        console.log("Already walking!");
+        return;
+    }
+
+    if (typeof DeviceMotionEvent === "undefined") {
+        console.log("Motion API not supported!");
+        return;
+    }
+
+    if (typeof DeviceMotionEvent.requestPermission === "function") {
+
+        try {
+
+            const permission = await DeviceMotionEvent.requestPermission();
+
+            if (permission !== "granted") {
+                console.log("Permission denied!");
+                return;
+            }
+
+        } catch (error) {
+            console.log(error.message);
+            return;
+        }
+    }
+
+    if (!isWalking) {
+        startTracking();
+    }
 });
 
 stopButton.addEventListener("click", function () {
 
-    if (isWalking === true) {
-        stepsElement.textContent = steps;
-        isWalking = false;
-
-        readingCount = 0;
-        samplingStartTime = null;
-
-    } else {
+    if (!isWalking) {
         console.log("You are not walking!");
+        return;
     }
+
+    isWalking = false;
+
+    readingCount = 0;
+    samplingStartTime = null;
 });
 
 window.addEventListener("devicemotion", function (event) {
-    if (event.acceleration != null && isWalking === true) {
 
-        if (samplingStartTime === null) {
-            samplingStartTime = performance.now();
-        }
-
-        readingCount++;
-
-        const elapsedTime = performance.now() - samplingStartTime;
-
-        // Measure the sampling rate over at least one second.
-        if (elapsedTime >= 1000) {
-            const samplingRate = readingCount / (elapsedTime / 1000);
-            samplingElement.textContent = `${samplingRate.toFixed(1)} Hz`;
-            console.log("Sampling Rate:", samplingRate.toFixed(1), "Hz");
-
-            readingCount = 0;
-            samplingStartTime = performance.now();
-        }
-
-        const x = event.acceleration.x;
-        const y = event.acceleration.y;
-        const z = event.acceleration.z;
-
-        const magnitude = Math.sqrt(
-            x ** 2 + y ** 2 + z ** 2
-        );
-
-        // Keep the last 5 readings to reduce noise.
-        readings.push(magnitude);
-
-        if (readings.length > 5) {
-            readings.shift();
-        }
-
-        const sum = readings.reduce((acc, curr) => acc + curr, 0);
-
-        const average = sum / readings.length;
-
-        // Keep 3 smoothed readings to detect peaks.
-        filterReadings.push(average);
-
-        if (filterReadings.length > 3) {
-            filterReadings.shift();
-        }
-
-        if (filterReadings.length === 3) {
-            const previous = filterReadings[0];
-            const current = filterReadings[1];
-            const next = filterReadings[2];
-
-            // Detect peaks to avoid counting the same step multiple times.
-            if (current > previous && current > next && current > threshold) {
-                const currentTime = performance.now()
-
-                // Ignore peaks that occur too soon after the last counted step.
-                if (lastStepTime === null || currentTime - lastStepTime >= stepDelay) {
-
-                    steps++;
-                    lastStepTime = currentTime
-                    stepsElement.textContent = steps;
-                }
-            }
-
-        }
-
-        motionElement.textContent = average.toFixed(2);
+    if (!isWalking || event.acceleration == null) {
+        return;
     }
 
+    const now = performance.now();
+
+    updateSamplingRate(now);
+
+    const x = event.acceleration.x;
+    const y = event.acceleration.y;
+    const z = event.acceleration.z;
+
+    // Invalid axes must not enter the step detection algorithm.
+    if (!hasValidAxes(x, y, z)) {
+        return;
+    }
+
+    const magnitude = Math.sqrt(
+        x ** 2 + y ** 2 + z ** 2
+    );
+
+    const average = getMovingAverage(magnitude, now);
+
+    detectStep(average, now);
+
+    motionElement.textContent = average.toFixed(2);
 });
