@@ -13,7 +13,7 @@ const readings = [];
 const filterReadings = [];
 
 // Keep both filters available for a controlled comparison.
-const filterMode = "fixed";
+const filterMode = "time";
 const windowSize = 5;
 const windowDuration = 100;
 const threshold = 1.5;
